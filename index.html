@@ -1,0 +1,1444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blood Donor Finder</title>
+<style>
+  :root {
+    --primary: #dc2626;
+    --primary-hover: #b91c1c;
+    --primary-soft: #fee2e2;
+    --primary-tint: #fff1f2;
+    --bg: #f8fafc;
+    --surface: #ffffff;
+    --text: #1e293b;
+    --muted: #64748b;
+    --border: #e2e8f0;
+    --input-border: #cbd5e1;
+    --good-bg: #dcfce7;
+    --good-text: #166534;
+    --bad-bg: #fee2e2;
+    --bad-text: #991b1b;
+    --warn-bg: #fef3c7;
+    --warn-text: #92400e;
+    --radius: 14px;
+    --shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font: 15px/1.5 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+  }
+  header {
+    background: linear-gradient(135deg, #dc2626 0%, #991b1b 100%);
+    color: white;
+    padding: 14px 5%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    box-shadow: 0 2px 10px rgba(220, 38, 38, 0.2);
+  }
+  header strong {
+    font-size: 20px;
+    letter-spacing: -0.02em;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  #notice {
+    background: #fff7ed;
+    border-bottom: 1px solid #fed7aa;
+    padding: 8px 5%;
+    font-size: 13px;
+    color: #9a3412;
+    text-align: center;
+  }
+  button, input, select { font: inherit; }
+  button {
+    background: var(--primary);
+    color: white;
+    border: 0;
+    border-radius: 10px;
+    padding: 9px 16px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s ease, transform 0.1s ease, box-shadow 0.15s ease;
+  }
+  button:hover { background: var(--primary-hover); }
+  button:active { transform: translateY(1px); }
+  button.secondary {
+    background: var(--surface);
+    color: var(--primary-hover);
+    border: 1px solid #fecaca;
+  }
+  button.secondary:hover { background: var(--primary-tint); }
+  button.danger {
+    background: #fff;
+    color: #b91c1c;
+    border: 1px solid #fca5a5;
+  }
+  button.danger:hover { background: #fef2f2; }
+  button:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+
+  .layout {
+    max-width: 1350px;
+    width: 100%;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: 240px 1fr;
+    flex: 1;
+  }
+  .layout.public { display: block; }
+  nav {
+    background: var(--surface);
+    padding: 20px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    border-right: 1px solid var(--border);
+  }
+  nav small {
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 0 12px 8px;
+    color: var(--muted);
+  }
+  nav button {
+    background: transparent;
+    color: #334155;
+    text-align: left;
+    font-weight: 500;
+    border-radius: 9px;
+    padding: 10px 12px;
+  }
+  nav button:hover { background: #f1f5f9; color: var(--text); }
+  nav button.active {
+    background: var(--primary-soft);
+    color: var(--primary-hover);
+    font-weight: 700;
+  }
+  main { padding: 28px; min-width: 0; }
+  .card, .hero {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 22px;
+    margin-bottom: 18px;
+    box-shadow: var(--shadow);
+  }
+  .hero {
+    background: linear-gradient(120deg, var(--primary-tint) 0%, var(--primary-soft) 100%);
+    border-color: #fecaca;
+    padding: 44px 36px;
+  }
+  h1, h2, h3 { margin: 0 0 12px; letter-spacing: -0.02em; }
+  h1 { font-size: 38px; line-height: 1.15; }
+  h2 { font-size: 24px; }
+  h3 { font-size: 18px; }
+  p { margin: 0 0 12px; line-height: 1.6; }
+  p:last-child { margin-bottom: 0; }
+  .muted, small { color: var(--muted); }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 14px;
+  }
+  .grid .card { margin: 0; }
+  .stat-card h1 { font-size: 32px; margin: 6px 0 0; color: var(--text); }
+
+  .formgrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 14px;
+    margin-bottom: 14px;
+  }
+  label {
+    display: block;
+    font-weight: 600;
+    font-size: 14px;
+    margin: 10px 0;
+  }
+  label.checkbox-label {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    font-weight: 500;
+    cursor: pointer;
+    margin: 12px 0;
+  }
+  label.checkbox-label input[type="checkbox"] {
+    margin-top: 3px;
+    width: 16px;
+    height: 16px;
+    accent-color: var(--primary);
+  }
+  input:not([type=checkbox]), select {
+    display: block;
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid var(--input-border);
+    border-radius: 9px;
+    background: var(--surface);
+    margin-top: 5px;
+    color: var(--text);
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  input:not([type=checkbox]):focus, select:focus {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.15);
+  }
+  .actions {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-top: 16px;
+    align-items: center;
+  }
+  .badge {
+    display: inline-block;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: var(--border);
+    font-size: 12px;
+    font-weight: 700;
+  }
+  .good { background: var(--good-bg); color: var(--good-text); }
+  .bad { background: var(--bad-bg); color: var(--bad-text); }
+  .warn { background: var(--warn-bg); color: var(--warn-text); }
+
+  .steps {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin: 16px 0;
+  }
+  .step {
+    flex: 1;
+    min-width: 110px;
+    padding: 10px 8px;
+    border-radius: 9px;
+    background: #f1f5f9;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 600;
+    text-align: center;
+    border: 1px solid var(--border);
+  }
+  .step.done {
+    background: var(--good-bg);
+    color: var(--good-text);
+    border-color: #bbf7d0;
+  }
+  .step.current {
+    background: var(--primary);
+    color: white;
+    border-color: var(--primary);
+  }
+
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; white-space: nowrap; }
+  th, td {
+    text-align: left;
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--border);
+  }
+  th {
+    background: #f8fafc;
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+  }
+  tr:hover td { background: #f8fafc; }
+
+  #toast {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    background: #0f172a;
+    color: white;
+    padding: 13px 18px;
+    border-radius: 10px;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+    display: none;
+    z-index: 50;
+    font-weight: 500;
+  }
+  dialog {
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    max-width: 92vw;
+    width: 480px;
+    padding: 24px;
+    box-shadow: 0 20px 40px rgba(15, 23, 42, 0.2);
+  }
+  dialog::backdrop { background: rgba(15, 23, 42, 0.55); backdrop-filter: blur(2px); }
+
+  footer {
+    text-align: center;
+    padding: 20px;
+    color: var(--muted);
+    font-size: 13px;
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+  }
+  @media (max-width: 760px) {
+    .layout { display: block; }
+    nav {
+      flex-direction: row;
+      overflow-x: auto;
+      border-right: 0;
+      border-bottom: 1px solid var(--border);
+      padding: 10px 14px;
+    }
+    nav small { display: none; }
+    nav button { white-space: nowrap; }
+    main { padding: 16px; }
+    .hero { padding: 26px 20px; }
+    h1 { font-size: 28px; }
+  }
+  @media print {
+    header, nav, footer, #notice, #toast, .no-print { display: none !important; }
+    .layout { display: block; }
+    main { padding: 0; }
+    body { background: white; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <strong style="cursor:pointer" onclick="go(me() ? 'dashboard' : 'home')">🩸 Blood Donor Finder</strong>
+  <div id="top" class="actions" style="margin:0"></div>
+</header>
+
+<div id="notice">Course demonstration • Sample records only • Clinical decisions require qualified medical staff.</div>
+
+<div id="layout" class="layout public">
+  <nav id="nav" hidden></nav>
+  <main id="main"></main>
+</div>
+
+<footer>Blood Donor Finder — Together We Save Lives</footer>
+
+<div id="toast" role="status"></div>
+<dialog id="modal"></dialog>
+
+<script>
+'use strict';
+
+const groups = ['O-', 'O+', 'A-', 'A+', 'B-', 'B+', 'AB-', 'AB+'];
+const components = ['Whole Blood', 'Platelets', 'Plasma'];
+const roles = {
+  requester: 'Requester / Patient',
+  donor: 'Volunteer Donor',
+  verifier: 'Medical Verifier',
+  hospital: 'Hospital Coordinator',
+  bank: 'Blood Bank Officer',
+  admin: 'System Admin'
+};
+const stages = ['Submitted', 'Verified', 'Donor Pledged', 'Cross-Match', 'Completed'];
+const storageKey = 'bloodCourseV2';
+const hospitals = ['Dhaka Medical College', 'Square Hospital', 'Mirpur General Hospital'];
+
+const seed = () => ({
+  users: Object.keys(roles).map((role, i) => ({
+    id: i + 1,
+    role,
+    name: roles[role] + ' Demo',
+    email: role + '@demo.com',
+    password: 'demo123',
+    status: 'Active',
+    phone: '+880-1700-00000' + (i + 1),
+    hospital: hospitals[0]
+  })),
+  donors: [{
+    id: 2,
+    name: 'Volunteer Donor Demo',
+    group: 'O+',
+    location: 'Dhaka',
+    dob: '1998-01-12',
+    weight: 65,
+    healthy: true,
+    last: '',
+    available: true,
+    verified: true,
+    phone: '+880-1700-000002',
+    consent: true,
+    donations: 0
+  }],
+  requests: [],
+  stock: hospitals.flatMap((hospital, h) =>
+    groups.flatMap((group, g) =>
+      components.map((component, c) => ({
+        hospital,
+        group,
+        component,
+        units: (g * 3 + h + c) % 12,
+        threshold: 3
+      }))
+    )
+  ),
+  alerts: [],
+  audit: []
+});
+
+let db;
+try {
+  db = JSON.parse(localStorage.getItem(storageKey)) || seed();
+} catch {
+  db = seed();
+}
+
+let uid = null;
+let view = 'home';
+let phase = 0;
+let draft = {};
+let search = { group: 'O+', location: '', available: 'yes', component: 'Whole Blood' };
+let pendingRequest = null;
+let invFilter = { hospital: 'All', component: 'Whole Blood' };
+let reportFilter = 'All';
+
+// Helpers
+const $ = elId => document.getElementById(elId);
+const me = () => db.users.find(u => u.id === uid);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+}[c]));
+
+// Timezone-safe local YYYY-MM-DD helper
+const localToday = () => {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+};
+
+const genId = () => Date.now() + Math.floor(Math.random() * 1000);
+
+function save() {
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(db));
+  } catch {
+    toast('Storage unavailable; changes are temporary.');
+  }
+}
+
+let toastTimer;
+function toast(s) {
+  const el = $('toast');
+  el.textContent = s;
+  el.style.display = 'block';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.style.display = 'none'; }, 3200);
+}
+
+function audit(s) {
+  db.audit.unshift({ date: new Date().toLocaleString(), actor: me()?.name || 'System', action: s });
+  save();
+}
+
+function alertUser(to, msg) {
+  db.alerts.unshift({ to, msg, date: new Date().toLocaleString() });
+  save();
+}
+
+function allowed(...r) {
+  return me()?.status === 'Active' && r.includes(me().role);
+}
+
+function opts(a, v) {
+  return a.map(x => `<option ${x === v ? 'selected' : ''}>${esc(x)}</option>`).join('');
+}
+
+function field(label, name, type = 'text', value = '', extra = '') {
+  return `<label>${label}<input name="${name}" type="${type}" value="${esc(value)}" ${extra}></label>`;
+}
+
+function select(label, name, a, v) {
+  return `<label>${label}<select name="${name}">${opts(a, v)}</select></label>`;
+}
+
+function badge(s, cls = '') {
+  return `<span class="badge ${cls}">${esc(s)}</span>`;
+}
+
+function btn(s, action, cls = '') {
+  return `<button type="button" class="${cls}" onclick="${action}">${s}</button>`;
+}
+
+function table(headers, rows) {
+  return `<div class="scroll"><table><thead><tr>${headers.map(x => `<th>${x}</th>`).join('')}</tr></thead><tbody>${
+    rows.map(r => `<tr>${r.map(x => `<td>${x}</td>`).join('')}</tr>`).join('') ||
+    `<tr><td colspan="${headers.length}" class="muted">No records found.</td></tr>`
+  }</tbody></table></div>`;
+}
+
+function formdata(e) {
+  e.preventDefault();
+  return Object.fromEntries(new FormData(e.target));
+}
+
+function modal(html) {
+  const m = $('modal');
+  m.innerHTML = html + `<div class="actions" style="justify-content:flex-end">${btn('Close', "$('modal').close()", 'secondary')}</div>`;
+  m.showModal();
+}
+
+// Close modal when clicking backdrop
+$('modal').addEventListener('click', e => {
+  if (e.target === $('modal')) $('modal').close();
+});
+
+// Navigation & Routing
+const menus = {
+  requester: ['dashboard', 'search', 'request', 'requests', 'inventory', 'notifications', 'settings'],
+  donor: ['dashboard', 'profile', 'search', 'requests', 'notifications', 'settings'],
+  verifier: ['dashboard', 'verify', 'notifications', 'settings'],
+  hospital: ['dashboard', 'search', 'requests', 'inventory', 'notifications', 'reports', 'settings'],
+  bank: ['dashboard', 'inventory', 'notifications', 'settings'],
+  admin: ['dashboard', 'verify', 'users', 'requests', 'inventory', 'reports', 'notifications', 'settings']
+};
+
+const titles = {
+  dashboard: 'Dashboard',
+  search: 'Search Donors',
+  request: 'Submit Request',
+  requests: 'Blood Requests',
+  profile: 'Donor Profile',
+  verify: 'Medical Verification',
+  inventory: 'Blood Bank Inventory',
+  users: 'Manage Users',
+  reports: 'Reports & Analytics',
+  notifications: 'Notifications',
+  settings: 'Settings'
+};
+
+function go(v) {
+  if (me() && !menus[me().role].includes(v) && !['home', 'about'].includes(v)) v = 'dashboard';
+  if (!me() && !['home', 'about', 'login', 'register'].includes(v)) v = 'login';
+  view = v;
+  render();
+}
+
+function render() {
+  const u = me();
+  $('layout').className = 'layout' + (u ? '' : ' public');
+  $('nav').hidden = !u;
+  $('nav').style.display = u ? 'flex' : 'none';
+
+  $('top').innerHTML = u
+    ? `<span style="font-size:14px;opacity:.95">${esc(u.name)}</span> ${btn('Logout', 'logout()', 'secondary')}`
+    : ['home', 'about', 'login', 'register']
+        .map(v => btn(v[0].toUpperCase() + v.slice(1), `go('${v}')`, 'secondary'))
+        .join('');
+
+  $('nav').innerHTML = u
+    ? `<small>${roles[u.role]}</small>` +
+      menus[u.role]
+        .map(v => `<button type="button" class="${v === view ? 'active' : ''}" onclick="go('${v}')">${titles[v]}</button>`)
+        .join('')
+    : '';
+
+  const views = {
+    home, about, login, register, dashboard,
+    search: searchPage, profile, verify,
+    request: requestPage, requests, inventory,
+    users, reports, notifications, settings
+  };
+  $('main').innerHTML = (views[view] || home)();
+}
+
+// Public Views
+function home() {
+  return `
+    <div class="hero">
+      <h1>Donate Blood,<br><span style="color:#dc2626">Save Lives</span></h1>
+      <p style="max-width:600px;font-size:16px">Find compatible donors, track emergency blood requests, and coordinate seamlessly with hospital blood banks.</p>
+      <div class="actions">
+        ${btn('Search Donors', "go('search')")}
+        ${btn('Become a Donor', "go('register')", 'secondary')}
+      </div>
+    </div>
+    <div class="grid">
+      ${[
+        ['Smart Donor Matching', 'Automated ABO/Rh compatibility checks and availability filtering.'],
+        ['Eligibility Screening', 'Age, weight, and 90-day post-donation cooldown tracking.'],
+        ['Emergency Tracking', 'End-to-end request lifecycle from submission to cross-match.'],
+        ['Hospital Inventory', 'Real-time unit tracking with automated low-stock shortage alerts.'],
+        ['Audit & Analytics', 'Comprehensive fulfillment reporting and system audit logs.']
+      ].map(([title, desc]) => `<div class="card"><h3>${title}</h3><p class="muted">${desc}</p></div>`).join('')}
+    </div>`;
+}
+
+function about() {
+  return `
+    <div class="card">
+      <h2>About Blood Donor Finder</h2>
+      <p>A multi-role course prototype demonstrating the end-to-end workflow from volunteer donor onboarding and medical verification to emergency blood request fulfillment, laboratory cross-matching, and hospital inventory management.</p>
+    </div>`;
+}
+
+function login() {
+  return `
+    <div class="card" style="max-width:660px;margin:auto">
+      <h2>Sign In</h2>
+      <p class="muted">Select a one-click demo role below, or log in with registered credentials.</p>
+      <div class="grid" style="margin:14px 0">
+        ${Object.entries(roles).map(([r, n]) => btn(n, `demoLogin('${r}')`, 'secondary')).join('')}
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:14px">
+        <small>Demo format: <code>role@demo.com</code> • Password: <code>demo123</code></small>
+        ${btn('Reset demo data', 'recoverDemo()', 'secondary')}
+      </div>
+      <hr style="border:0;border-top:1px solid var(--border);margin:16px 0">
+      <form onsubmit="signIn(event)">
+        ${field('Email', 'email', 'email', '', 'required placeholder="you@example.com"')}
+        ${field('Password', 'password', 'password', '', 'required placeholder="••••••••"')}
+        <div class="actions"><button type="submit">Login</button></div>
+      </form>
+    </div>`;
+}
+
+function demoLogin(r) {
+  const email = r + '@demo.com';
+  let u = db.users.find(x => x.email.toLowerCase() === email);
+  if (!u) {
+    u = seed().users.find(x => x.role === r);
+    if (db.users.some(x => x.id === u.id)) u.id = genId();
+    db.users.push(u);
+    save();
+  }
+  if (u.status !== 'Active' || u.password !== 'demo123') {
+    fillLogin(r);
+    toast('Demo account modified or blocked. Use updated credentials or reset demo data.');
+    return;
+  }
+  uid = u.id;
+  phase = 0;
+  draft = {};
+  go('dashboard');
+}
+
+function recoverDemo() {
+  if (!confirm('Reset all local demo records and restore original accounts?')) return;
+  db = seed();
+  uid = null;
+  save();
+  go('login');
+  toast('Demo accounts restored.');
+}
+
+function fillLogin(r) {
+  document.querySelector('[name=email]').value = r + '@demo.com';
+  document.querySelector('[name=password]').value = 'demo123';
+}
+
+function signIn(e) {
+  const f = formdata(e);
+  const u = db.users.find(x =>
+    x.email.toLowerCase() === f.email.trim().toLowerCase() &&
+    x.password === f.password &&
+    x.status === 'Active'
+  );
+  if (!u) return toast('Invalid credentials or account blocked.');
+  uid = u.id;
+  phase = 0;
+  draft = {};
+  go('dashboard');
+}
+
+function logout() {
+  uid = null;
+  draft = {};
+  phase = 0;
+  go('home');
+}
+
+function register() {
+  return `
+    <div class="card" style="max-width:600px;margin:auto">
+      <h2>Create Account</h2>
+      <form onsubmit="signUp(event)">
+        ${select('Account type', 'role', ['requester', 'donor'])}
+        ${field('Full name', 'name', 'text', '', 'required')}
+        ${field('Email', 'email', 'email', '', 'required')}
+        ${field('Phone (demo only)', 'phone', 'tel', '', 'required')}
+        ${field('Password', 'password', 'password', '', 'required minlength="6"')}
+        <div class="actions"><button type="submit">Create Account</button></div>
+      </form>
+    </div>`;
+}
+
+function signUp(e) {
+  const f = formdata(e);
+  if (db.users.some(u => u.email.toLowerCase() === f.email.trim().toLowerCase())) {
+    return toast('Email already registered.');
+  }
+  const u = { ...f, id: genId(), status: 'Active' };
+  db.users.push(u);
+  uid = u.id;
+  audit('Account registered: ' + u.email);
+  go(u.role === 'donor' ? 'profile' : 'dashboard');
+}
+
+// Eligibility & Matching Logic (Timezone-Consistent)
+function age(d) {
+  if (!d) return 0;
+  const [y, m, day] = d.split('-').map(Number);
+  const now = new Date();
+  let a = now.getFullYear() - y;
+  if (now.getMonth() + 1 < m || (now.getMonth() + 1 === m && now.getDate() < day)) a--;
+  return a;
+}
+
+function nextDate(d) {
+  if (!d) return '';
+  const [y, m, day] = d.split('-').map(Number);
+  const dt = new Date(y, m - 1, day + 90);
+  const ny = dt.getFullYear();
+  const nm = String(dt.getMonth() + 1).padStart(2, '0');
+  const nd = String(dt.getDate()).padStart(2, '0');
+  return `${ny}-${nm}-${nd}`;
+}
+
+function screened(d) {
+  const t = localToday();
+  return !!d.dob && d.dob <= t && age(d.dob) >= 18 && age(d.dob) <= 60 &&
+         Number(d.weight) >= 50 && d.healthy && (!d.last || d.last <= t);
+}
+
+function eligible(d) {
+  const t = localToday();
+  return screened(d) && d.verified && (!d.last || nextDate(d.last) <= t) &&
+         db.users.some(u => u.id === d.id && u.status === 'Active');
+}
+
+function status(d) {
+  const t = localToday();
+  if (!screened(d)) return 'Screening review needed';
+  if (!d.verified) return 'Awaiting verification';
+  if (d.last && nextDate(d.last) > t) return 'Recovery cooldown';
+  if (!eligible(d)) return 'Account inactive';
+  return 'Screened / verified';
+}
+
+function compatible(d, r, c) {
+  if (c !== 'Whole Blood') return d === r;
+  const a = d.slice(0, -1), b = r.slice(0, -1);
+  return (a === 'O' || a === b || b === 'AB') && (d.endsWith('-') || r.endsWith('+'));
+}
+
+function matches(s) {
+  return db.donors
+    .filter(d =>
+      eligible(d) &&
+      compatible(d.group, s.group, s.component) &&
+      d.location.toLowerCase().includes((s.location || '').toLowerCase()) &&
+      (s.available !== 'yes' || d.available)
+    )
+    .sort((a, b) => Number(b.group === s.group) - Number(a.group === s.group));
+}
+
+// Dashboard
+function dashboard() {
+  const u = me();
+  const rs = u.role === 'requester'
+    ? db.requests.filter(r => r.owner === uid)
+    : u.role === 'donor'
+      ? db.requests.filter(r => r.pledges.includes(uid) || (!r.cancelled && matches({ ...r, location: '', available: 'yes' }).some(d => d.id === uid)))
+      : u.role === 'hospital'
+        ? db.requests.filter(r => r.hospital === u.hospital)
+        : db.requests;
+
+  return `
+    <h2>Welcome, ${esc(u.name)}</h2>
+    <p class="muted">${roles[u.role]} Dashboard</p>
+    <div class="grid">
+      ${[
+        ['Registered users', db.users.length],
+        ['Eligible donors', db.donors.filter(eligible).length],
+        ['Requests in your view', rs.length],
+        ['Completed requests', rs.filter(r => r.stage === 4).length]
+      ].map(([n, v]) => `<div class="card stat-card"><small>${n}</small><h1>${v}</h1></div>`).join('')}
+    </div>
+    <div class="card" style="margin-top:18px">
+      <h3>Quick Actions</h3>
+      <div class="actions">
+        ${menus[u.role].filter(v => v !== 'dashboard').map(v => btn(titles[v], `go('${v}')`, 'secondary')).join('')}
+      </div>
+    </div>`;
+}
+
+// Search Donors
+function searchPage() {
+  const results = matches(search);
+  return `
+    <h2>Blood Donor Search & Smart Matching</h2>
+    <div class="card">
+      <form onsubmit="runSearch(event)">
+        <div class="formgrid">
+          ${select('Recipient blood group', 'group', groups, search.group)}
+          ${select('Component', 'component', components, search.component)}
+          ${field('City / Area', 'location', 'text', search.location, 'placeholder="e.g. Dhaka"')}
+          ${select('Availability', 'available', ['yes', 'any'], search.available)}
+        </div>
+        <button type="submit">Find matches</button>
+      </form>
+      <p class="muted" style="margin-top:12px;font-size:13px">
+        Phase 1: Registered donors → Phase 2: Compatibility → Phase 3: Verification & 90-day cooldown. Red-cell matching is preliminary; plasma/platelets filter by exact group.
+      </p>
+    </div>
+    <div class="grid">
+      ${results.map(d => `
+        <div class="card">
+          <h3>${esc(d.name)} · <span style="color:var(--primary)">${d.group}</span></h3>
+          <p class="muted">${esc(d.location)} · ${d.available ? 'Available' : 'Not available'}</p>
+          ${badge('Screened / verified', 'good')}
+          <div class="actions">${btn('View donor', `contact(${d.id})`)}</div>
+        </div>`).join('') || '<div class="card"><p class="muted">No eligible matches found. Try broadening your area or blood group.</p></div>'}
+    </div>`;
+}
+
+function runSearch(e) {
+  search = formdata(e);
+  render();
+}
+
+function contact(i) {
+  const d = db.donors.find(x => x.id === i);
+  if (!d || !eligible(d)) return;
+  modal(`
+    <h2>${esc(d.name)}</h2>
+    <p><strong>Blood group:</strong> ${d.group}<br>
+       <strong>Location:</strong> ${esc(d.location)}<br>
+       <strong>Availability:</strong> ${d.available ? 'Available' : 'Unavailable'}<br>
+       <strong>Completed donations:</strong> ${d.donations || 0}</p>
+    <p>${d.consent ? '<strong>Contact:</strong> ' + esc(d.phone) : '<span class="muted">Contact sharing not enabled by donor.</span>'}</p>
+  `);
+}
+
+// Donor Onboarding & Profile
+function profile() {
+  const d = db.donors.find(x => x.id === uid) || {};
+  const x = { ...d, ...draft };
+  const t = localToday();
+  return `
+    <h2>Donor Onboarding & Eligibility Screening</h2>
+    ${d.id ? `
+      <div class="card" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
+        <div>
+          ${badge(status(d), eligible(d) ? 'good' : 'warn')}
+          <span class="muted" style="margin-left:8px">${d.last ? 'Next eligible date: ' + nextDate(d.last) : 'Ready for first donation'}</span>
+        </div>
+        ${eligible(d) ? btn('Digital ID Card', 'printID()', 'secondary') : ''}
+      </div>` : ''}
+    <div class="card">
+      <div class="steps">
+        ${['Identity', 'Health screening', 'Review']
+          .map((s, i) => `<div class="step ${i === phase ? 'current' : i < phase ? 'done' : ''}">${i + 1}. ${s}</div>`)
+          .join('')}
+      </div>
+      <form onsubmit="profileNext(event)">
+        ${phase === 0
+          ? field('Full Name', 'name', 'text', x.name || me().name, 'required') +
+            select('Blood group', 'group', groups, x.group) +
+            field('Date of birth', 'dob', 'date', x.dob, `required max="${t}"`) +
+            field('City / Location', 'location', 'text', x.location, 'required')
+          : phase === 1
+            ? field('Weight (kg)', 'weight', 'number', x.weight, 'required min="1" max="300"') +
+              field('Last donation date (leave blank if never)', 'last', 'date', x.last, `max="${t}"`) +
+              `<label class="checkbox-label"><input type="checkbox" name="healthy" ${x.healthy ? 'checked' : ''}> I declare that I feel well and have no known current donation restrictions.</label>
+               <label class="checkbox-label"><input type="checkbox" name="available" ${x.available !== false ? 'checked' : ''}> Available to donate</label>
+               <label class="checkbox-label"><input type="checkbox" name="consent" ${x.consent ? 'checked' : ''}> Share my demo contact with matched users</label>`
+            : `<p><strong>Name:</strong> ${esc(x.name)} &nbsp;|&nbsp; <strong>Group:</strong> ${esc(x.group)} &nbsp;|&nbsp; <strong>Weight:</strong> ${esc(x.weight)} kg</p>
+               <p><strong>Preliminary screening:</strong> ${screened(x) ? 'Criteria met' : 'Needs medical review'}. Final approval requires a medical verifier.</p>
+               <p><strong>Next eligible date:</strong> ${x.last ? nextDate(x.last) : 'Immediate upon verification'}</p>`}
+        <div class="actions">
+          ${phase > 0 ? '<button type="button" class="secondary" onclick="phase--;render()">Back</button>' : ''}
+          <button type="submit">${phase === 2 ? 'Submit for verification' : 'Continue'}</button>
+        </div>
+      </form>
+    </div>`;
+}
+
+function profileNext(e) {
+  const f = formdata(e);
+  if (phase === 1) {
+    for (const k of ['healthy', 'available', 'consent']) f[k] = !!f[k];
+  }
+  Object.assign(draft, f);
+  if (phase < 2) {
+    phase++;
+    render();
+    return;
+  }
+  const old = db.donors.find(d => d.id === uid);
+  const d = {
+    ...old,
+    ...draft,
+    id: uid,
+    phone: me().phone,
+    verified: false,
+    donations: old?.donations || 0
+  };
+  db.donors = db.donors.filter(donor => donor.id !== uid);
+  db.donors.push(d);
+  draft = {};
+  phase = 0;
+  audit('Donor profile submitted: ' + d.name);
+  alertUser('verifier', 'Donor profile awaiting review: ' + d.name);
+  toast('Submitted for medical verification.');
+  render();
+}
+
+function printID() {
+  const d = db.donors.find(x => x.id === uid);
+  if (!d || !eligible(d)) return;
+  $('main').innerHTML = `
+    <div class="card" style="max-width:420px;border:2px solid #dc2626">
+      <h2>🩸 Digital Donor ID</h2>
+      <h3>${esc(d.name)}</h3>
+      <p><strong>ID:</strong> BDF-${d.id}<br>
+         <strong>Blood group:</strong> ${d.group}<br>
+         <strong>Location:</strong> ${esc(d.location)}<br>
+         <strong>Status:</strong> Verified profile — demo only</p>
+      <p class="muted" style="font-size:12px">Not a clinical clearance or official identity document.</p>
+    </div>
+    <div class="no-print actions">
+      ${btn('Print Card', 'window.print()')}
+      ${btn('Back', "go('profile')", 'secondary')}
+    </div>`;
+}
+
+// Medical Verification
+function verify() {
+  return `
+    <h2>Medical Verification</h2>
+    <div class="card">
+      ${table(
+        ['Donor', 'Group', 'Age', 'Weight', 'Health Decl.', 'Status', 'Action'],
+        db.donors.map(d => [
+          esc(d.name),
+          d.group,
+          age(d.dob),
+          esc(d.weight) + ' kg',
+          d.healthy ? 'Yes' : 'No',
+          badge(status(d), eligible(d) ? 'good' : 'warn'),
+          btn('Review', `review(${d.id})`)
+        ])
+      )}
+    </div>`;
+}
+
+function review(i) {
+  if (!allowed('verifier', 'admin')) return;
+  const d = db.donors.find(x => x.id === i);
+  if (!d) return;
+  modal(`
+    <h2>Review ${esc(d.name)}</h2>
+    <p><strong>Age:</strong> ${age(d.dob)} &nbsp;|&nbsp; <strong>Weight:</strong> ${esc(d.weight)} kg &nbsp;|&nbsp; <strong>Group:</strong> ${d.group}</p>
+    <p><strong>Health declaration:</strong> ${d.healthy ? 'Yes' : 'No'} &nbsp;|&nbsp; <strong>Last donation:</strong> ${d.last || 'None'}</p>
+    <p><strong>Course screening criteria:</strong> ${screened(d) ? 'Met' : 'Not met'}. Record a simulated review only.</p>
+    <div class="actions">
+      ${screened(d) ? btn('Approve profile', `verifyDonor(${i}, true)`) : ''}
+      ${btn('Reject / revoke', `verifyDonor(${i}, false)`, 'secondary')}
+    </div>
+  `);
+}
+
+function verifyDonor(i, ok) {
+  if (!allowed('verifier', 'admin')) return;
+  const d = db.donors.find(x => x.id === i);
+  if (!d || (ok && !screened(d))) return;
+  d.verified = ok;
+  audit('Donor verification (' + d.name + '): ' + ok);
+  alertUser(i, ok ? 'Your donor profile has been verified!' : 'Your donor profile needs review.');
+  $('modal').close();
+  render();
+}
+
+// Blood Requests Lifecycle
+function requestPage() {
+  return `
+    <h2>Emergency Blood Request</h2>
+    <div class="card">
+      <form onsubmit="previewRequest(event)">
+        <div class="formgrid">
+          ${select('Blood group', 'group', groups)}
+          ${select('Component', 'component', components)}
+          ${field('Units needed', 'units', 'number', '1', 'required min="1" max="100"')}
+          ${select('Hospital', 'hospital', hospitals)}
+          ${field('Ward', 'ward', 'text', '', 'required placeholder="e.g. ICU-2"')}
+          ${field('City / Area', 'location', 'text', 'Dhaka', 'required')}
+          ${field('Required date', 'requiredDate', 'date', localToday(), `required min="${localToday()}"`)}
+          ${select('Urgency', 'urgency', ['Normal', 'Urgent', 'Critical'])}
+        </div>
+        <button type="submit">Preview matches</button>
+      </form>
+    </div>`;
+}
+
+function previewRequest(e) {
+  if (!allowed('requester')) return;
+  pendingRequest = formdata(e);
+  const ds = matches({ ...pendingRequest, available: 'yes' });
+  modal(`
+    <h2>Review Blood Request</h2>
+    <p><strong>${esc(pendingRequest.group)} · ${esc(pendingRequest.component)} · ${esc(pendingRequest.units)} unit(s)</strong></p>
+    <p>${esc(pendingRequest.hospital)} (Ward ${esc(pendingRequest.ward)}) • Urgency: ${esc(pendingRequest.urgency)}</p>
+    <p>${ds.length} preliminary eligible donor match(es) in your area:</p>
+    ${ds.map(d => `<p>• ${esc(d.name)} (${d.group})</p>`).join('') || '<p class="muted">No immediate local matches; hospitals can still fulfill from blood bank stock.</p>'}
+    <div class="actions">${btn('Submit & notify', 'submitRequest()')}</div>
+  `);
+}
+
+function submitRequest() {
+  if (!allowed('requester') || !pendingRequest) return;
+  const r = {
+    ...pendingRequest,
+    id: genId(),
+    owner: uid,
+    created: localToday(),
+    stage: 0,
+    cancelled: false,
+    pledges: [],
+    history: [{ stage: 0, date: new Date().toLocaleString() }],
+    cross: {}
+  };
+  db.requests.unshift(r);
+  for (const d of matches({ ...r, available: 'yes' })) {
+    alertUser(d.id, 'New ' + r.urgency + ' blood request: ' + r.group + ' at ' + r.hospital);
+  }
+  alertUser('hospital', 'New blood request at ' + r.hospital);
+  alertUser('admin', 'New blood request submitted');
+  pendingRequest = null;
+  audit('Blood request submitted #' + r.id);
+  $('modal').close();
+  go('requests');
+  toast('Blood request submitted.');
+}
+
+function requestVisible(r) {
+  const u = me();
+  if (u.role === 'admin') return true;
+  if (u.role === 'hospital') return r.hospital === u.hospital;
+  if (u.role === 'requester') return r.owner === uid;
+  if (u.role === 'donor') {
+    return r.pledges.includes(uid) ||
+           (!r.cancelled && r.stage >= 1 && r.stage < 4 && matches({ ...r, available: 'yes' }).some(d => d.id === uid));
+  }
+  return false;
+}
+
+function requests() {
+  const rs = db.requests.filter(requestVisible);
+  return `
+    <h2>${allowed('requester') ? 'My Blood Requests' : allowed('donor') ? 'Donation Opportunities' : 'Manage Blood Requests'}</h2>
+    ${rs.map(r => {
+      const passedCount = Object.values(r.cross).filter(x => x === 'Passed').length;
+      const canCancel = !r.cancelled && r.stage < 4 && (allowed('admin') || (allowed('requester') && r.owner === uid));
+      const canPledge = !r.cancelled && [1, 2, 3].includes(r.stage) && allowed('donor') && !r.pledges.includes(uid) && matches({ ...r, available: 'yes' }).some(d => d.id === uid);
+      const canCrossMatch = !r.cancelled && [2, 3].includes(r.stage) && allowed('hospital');
+      const canComplete = !r.cancelled && r.stage === 3 && allowed('hospital') && passedCount >= Number(r.units);
+
+      return `
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:8px">
+            <h3>${r.group} · ${esc(r.component)} · ${esc(r.units)} unit(s)</h3>
+            <div>
+              ${r.cancelled ? badge('Cancelled', 'bad') : badge(r.urgency, r.urgency === 'Critical' ? 'bad' : 'warn')}
+            </div>
+          </div>
+          <p>${esc(r.hospital)} — Ward ${esc(r.ward)} · ${esc(r.location)} · Required ${esc(r.requiredDate)}</p>
+          ${r.cancelled ? '' : `
+            <div class="steps">
+              ${stages.map((s, i) => `<div class="step ${i === r.stage ? 'current' : i < r.stage ? 'done' : ''}">${i + 1}. ${s}</div>`).join('')}
+            </div>`}
+          <p class="muted">Request #${r.id} · ${r.pledges.length} pledge(s) · ${passedCount} / ${esc(r.units)} passed cross-match(es)</p>
+          <div class="actions">
+            ${btn('View timeline', `requestDetail(${r.id})`, 'secondary')}
+            ${!r.cancelled && r.stage === 0 && allowed('admin', 'hospital') ? btn('Verify request', `advance(${r.id}, 1)`) : ''}
+            ${canPledge ? btn('Pledge to donate', `pledge(${r.id})`) : ''}
+            ${canCrossMatch ? btn('Record cross-match', `crossForm(${r.id})`) : ''}
+            ${canComplete ? btn('Confirm completed donation', `completeForm(${r.id})`) : ''}
+            ${canCancel ? btn('Cancel request', `cancelRequest(${r.id})`, 'danger') : ''}
+          </div>
+        </div>`;
+    }).join('') || '<div class="card"><p class="muted">No blood requests available in your view.</p></div>'}`;
+}
+
+function requestDetail(i) {
+  const r = db.requests.find(x => x.id === i);
+  if (!r || !requestVisible(r)) return;
+  modal(`
+    <h2>Request #${r.id} Timeline</h2>
+    ${r.history.map(h => `<p>• <strong>${h.label || stages[h.stage]}</strong> — ${esc(h.date)}</p>`).join('')}
+    <p><strong>Hospital:</strong> ${esc(r.hospital)} (Ward ${esc(r.ward)})</p>
+  `);
+}
+
+function setStage(r, s, label = null) {
+  r.stage = s;
+  r.history.push({ stage: s, label: label || stages[s], date: new Date().toLocaleString() });
+  alertUser(r.owner, 'Request ' + r.group + ': ' + (label || stages[s]));
+  for (const d of r.pledges) alertUser(d, 'Request ' + r.group + ': ' + (label || stages[s]));
+  audit('Request #' + r.id + ' → ' + (label || stages[s]));
+}
+
+function cancelRequest(i) {
+  const r = db.requests.find(x => x.id === i);
+  if (!r || r.cancelled || r.stage >= 4) return;
+  if (!allowed('admin') && !(allowed('requester') && r.owner === uid)) return;
+  if (!confirm('Cancel this blood request?')) return;
+  r.cancelled = true;
+  setStage(r, r.stage, 'Cancelled');
+  toast('Request cancelled.');
+  render();
+}
+
+function advance(i, s) {
+  const r = db.requests.find(x => x.id === i);
+  if (!r || r.cancelled || !requestVisible(r) || !allowed('hospital', 'admin') || r.stage !== 0 || s !== 1) return;
+  setStage(r, 1);
+  for (const d of matches({ ...r, available: 'yes' })) {
+    alertUser(d.id, 'Verified request: ' + r.group + ' at ' + r.hospital);
+  }
+  render();
+}
+
+function pledge(i) {
+  const r = db.requests.find(x => x.id === i);
+  if (!r || r.cancelled || !allowed('donor') || ![1, 2, 3].includes(r.stage) || r.pledges.includes(uid) || !matches({ ...r, available: 'yes' }).some(d => d.id === uid)) return;
+  r.pledges.push(uid);
+  if (r.stage === 1) setStage(r, 2);
+  else audit('Additional donor pledged to request #' + r.id);
+  alertUser(r.owner, 'A donor has pledged for ' + r.group);
+  alertUser('hospital', 'Donor pledged for ' + r.group + ' (#' + r.id + ')');
+  toast('Thank you for pledging!');
+  render();
+}
+
+function crossForm(i) {
+  const r = db.requests.find(x => x.id === i);
+  if (!r || r.cancelled || !allowed('hospital') || !requestVisible(r) || ![2, 3].includes(r.stage)) return;
+  modal(`
+    <h2>Record Hospital Cross-Match</h2>
+    <p class="muted">Enter simulated laboratory results for pledged donors. You may update additional donors as they arrive.</p>
+    <form onsubmit="crossSave(event, ${i})">
+      ${r.pledges.map(d => select(esc(db.users.find(u => u.id === d)?.name || 'Donor #' + d), String(d), ['Not tested', 'Passed', 'Failed'], r.cross[d] || 'Not tested')).join('')}
+      <div class="actions"><button type="submit">Save results</button></div>
+    </form>
+  `);
+}
+
+function crossSave(e, i) {
+  const f = formdata(e);
+  const r = db.requests.find(x => x.id === i);
+  if (!r || r.cancelled || !allowed('hospital') || !requestVisible(r) || ![2, 3].includes(r.stage)) return;
+  r.cross = { ...r.cross, ...f };
+  if (Object.values(r.cross).includes('Passed')) {
+    if (r.stage === 2) setStage(r, 3);
+    else audit('Updated cross-match results for request #' + r.id);
+  } else {
+    audit('Cross-match results recorded; awaiting passed result');
+    toast('Saved; awaiting passed cross-match result.');
+  }
+  $('modal').close();
+  render();
+}
+
+function completeForm(i) {
+  const r = db.requests.find(x => x.id === i);
+  if (!r || r.cancelled || !allowed('hospital') || !requestVisible(r) || r.stage !== 3) return;
+  const passedDonors = r.pledges.filter(d => r.cross[d] === 'Passed');
+  modal(`
+    <h2>Confirm Actual Donations</h2>
+    <p>Select <strong>${esc(r.units)}</strong> donor(s) who completed donation (1 unit per donor in this demo).</p>
+    <form onsubmit="complete(event, ${i})">
+      ${passedDonors.map(d => `
+        <label class="checkbox-label">
+          <input type="checkbox" name="donor" value="${d}"> ${esc(db.users.find(u => u.id === d)?.name || 'Donor #' + d)}
+        </label>`).join('')}
+      <div class="actions"><button type="submit">Complete request</button></div>
+    </form>
+  `);
+}
+
+function complete(e, i) {
+  e.preventDefault();
+  const r = db.requests.find(x => x.id === i);
+  if (!r || r.cancelled || !allowed('hospital') || !requestVisible(r) || r.stage !== 3) return;
+  const ids = [...new Set(new FormData(e.target).getAll('donor').map(Number))];
+  if (
+    ids.length !== Number(r.units) ||
+    ids.some(d => !r.pledges.includes(d) || r.cross[d] !== 'Passed' || !db.donors.some(x => x.id === d && eligible(x)))
+  ) {
+    return toast('Select exactly ' + r.units + ' eligible, cross-matched donor(s).');
+  }
+  for (const d of db.donors.filter(x => ids.includes(x.id))) {
+    d.last = localToday();
+    d.donations = (d.donations || 0) + 1;
+    d.available = false;
+  }
+  r.fulfilled = ids.length;
+  setStage(r, 4);
+  $('modal').close();
+  render();
+  toast('Request completed; 90-day donor cooldown activated.');
+}
+
+// Blood Bank Inventory
+function inventory() {
+  const can = allowed('bank', 'hospital', 'admin');
+  const stock = db.stock.filter(s =>
+    (invFilter.hospital === 'All' || s.hospital === invFilter.hospital) &&
+    s.component === invFilter.component
+  );
+  return `
+    <h2>Hospital Blood Bank Inventory</h2>
+    <div class="card">
+      <form onsubmit="filterInventory(event)">
+        <div class="formgrid">
+          ${select('Hospital', 'hospital', ['All', ...hospitals], invFilter.hospital)}
+          ${select('Component', 'component', components, invFilter.component)}
+        </div>
+        <button type="submit">Filter inventory</button>
+      </form>
+    </div>
+    <div class="grid">
+      ${groups.map(g => {
+        const rows = stock.filter(s => s.group === g);
+        const n = rows.reduce((a, s) => a + s.units, 0);
+        const low = rows.some(s => s.units < s.threshold);
+        return `
+          <div class="card stat-card">
+            <h3>${g}</h3>
+            <h1>${n}</h1>
+            <small>Units in selection</small>
+            <p style="margin-top:8px">${badge(low ? 'Shortage detected' : 'Stock healthy', low ? 'bad' : 'good')}</p>
+          </div>`;
+      }).join('')}
+    </div>
+    <div class="card" style="margin-top:18px">
+      ${table(
+        ['Hospital', 'Group', 'Component', 'Units', 'Minimum', 'Status', ...(can ? ['Action'] : [])],
+        stock.map(s => [
+          esc(s.hospital),
+          s.group,
+          s.component,
+          s.units,
+          s.threshold,
+          badge(s.units < s.threshold ? 'Low stock' : 'Available', s.units < s.threshold ? 'bad' : 'good'),
+          ...(can ? [allowed('admin') || me().hospital === s.hospital ? btn('Adjust', `stockForm(${db.stock.indexOf(s)})`) : '<span class="muted">View only</span>'] : [])
+        ])
+      )}
+    </div>`;
+}
+
+function filterInventory(e) {
+  invFilter = formdata(e);
+  render();
+}
+
+function stockForm(i) {
+  const s = db.stock[i];
+  if (!s || !allowed('admin', 'bank', 'hospital') || (!allowed('admin') && me().hospital !== s.hospital)) return;
+  modal(`
+    <h2>Adjust Stock</h2>
+    <p><strong>${esc(s.hospital)}</strong> · ${s.group} · ${s.component} (Current: ${s.units} units)</p>
+    <form onsubmit="stockSave(event, ${i})">
+      ${select('Adjustment type', 'mode', ['Add', 'Deduct', 'Set'])}
+      ${field('Units', 'units', 'number', '1', 'required min="0" step="1"')}
+      ${field('Minimum threshold', 'threshold', 'number', s.threshold, 'required min="0" step="1"')}
+      <div class="actions"><button type="submit">Save stock</button></div>
+    </form>
+  `);
+}
+
+function stockSave(e, i) {
+  const f = formdata(e);
+  const s = db.stock[i];
+  if (!s || !allowed('admin', 'bank', 'hospital') || (!allowed('admin') && me().hospital !== s.hospital)) return;
+  const n = Number(f.units), t = Number(f.threshold);
+  const v = f.mode === 'Add' ? s.units + n : f.mode === 'Deduct' ? s.units - n : n;
+  if (!Number.isInteger(n) || n < 0 || !Number.isInteger(t) || t < 0 || v < 0) {
+    return toast('Invalid stock adjustment (cannot drop below 0).');
+  }
+  s.units = v;
+  s.threshold = t;
+  audit('Inventory adjusted: ' + s.hospital + ' ' + s.group + ' (' + s.units + ' units)');
+  if (v < t) {
+    alertUser('hospital', 'Shortage: ' + s.hospital + ' ' + s.group + ' ' + s.component);
+    alertUser('admin', 'Shortage: ' + s.hospital + ' ' + s.group);
+    alertUser('bank', 'Stock below threshold: ' + s.group);
+  }
+  $('modal').close();
+  render();
+}
+
+// Admin User Management
+function users() {
+  return `
+    <h2>Manage Users & Donors</h2>
+    <div class="card">
+      <label>Search users<input id="userFilter" oninput="filterUsers()" placeholder="Filter by name, role, or email..."></label>
+      <div id="userTable" style="margin-top:14px">${userRows('')}</div>
+    </div>`;
+}
+
+function userRows(q) {
+  return table(
+    ['Name', 'Email', 'Role', 'Status', 'Action'],
+    db.users
+      .filter(u => (u.name + ' ' + u.email + ' ' + roles[u.role]).toLowerCase().includes(q.toLowerCase()))
+      .map(u => [
+        esc(u.name),
+        esc(u.email),
+        roles[u.role],
+        badge(u.status, u.status === 'Active' ? 'good' : 'bad'),
+        u.id === uid
+          ? '<span class="muted">Current account</span>'
+          : btn(u.status === 'Active' ? 'Block' : 'Approve / unblock', `toggleUser(${u.id})`, u.status === 'Active' ? 'danger' : 'secondary')
+      ])
+  );
+}
+
+function filterUsers() {
+  $('userTable').innerHTML = userRows($('userFilter').value);
+}
+
+function toggleUser(i) {
+  if (!allowed('admin') || i === uid) return;
+  const u = db.users.find(x => x.id === i);
+  if (!u) return;
+  u.status = u.status === 'Active' ? 'Blocked' : 'Active';
+  audit('Account ' + u.status + ': ' + u.email);
+  render();
+}
+
+// Reports & Audit
+function reportRecords() {
+  return db.requests.filter(r =>
+    (allowed('admin') || r.hospital === me().hospital) &&
+    (reportFilter === 'All' || (r.cancelled ? 'Cancelled' : stages[r.stage]) === reportFilter)
+  );
+}
+
+function reports() {
+  const rs = reportRecords();
+  const done = rs.filter(r => r.stage === 4).length;
+  return `
+    <h2>Analytics & Reporting</h2>
+    <div class="grid">
+      ${[
+        ['Requests', rs.length],
+        ['Fulfilled', done],
+        ['Fulfillment rate', rs.length ? Math.round((done / rs.length) * 100) + '%' : '0%'],
+        ['Units requested', rs.reduce((a, r) => a + Number(r.units), 0)],
+        ['Eligible donors', db.donors.filter(eligible).length],
+        ['Stock units', db.stock.filter(s => allowed('admin') || s.hospital === me().hospital).reduce((a, s) => a + s.units, 0)]
+      ].map(([k, v]) => `<div class="card stat-card"><small>${k}</small><h1>${v}</h1></div>`).join('')}
+    </div>
+    <div class="card" style="margin-top:18px">
+      <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:12px;margin-bottom:14px">
+        <label style="margin:0;min-width:220px">Request status
+          <select onchange="reportFilter=this.value;render()">${opts(['All', ...stages, 'Cancelled'], reportFilter)}</select>
+        </label>
+        ${btn('Download CSV', 'exportCSV()')}
+      </div>
+      ${table(
+        ['ID', 'Hospital', 'Group', 'Component', 'Units', 'Status'],
+        rs.map(r => [
+          r.id,
+          esc(r.hospital),
+          r.group,
+          r.component,
+          r.units,
+          r.cancelled ? badge('Cancelled', 'bad') : badge(stages[r.stage], r.stage === 4 ? 'good' : '')
+        ])
+      )}
+    </div>
+    ${allowed('admin') ? `
+      <div class="card">
+        <h3>System Audit Log</h3>
+        ${table(['Date', 'Actor', 'Action'], db.audit.map(a => [esc(a.date), esc(a.actor), esc(a.action)]))}
+      </div>` : ''}`;
+}
+
+function exportCSV() {
+  if (!allowed('admin', 'hospital')) return;
+  const rows = [
+    ['ID', 'Hospital', 'Group', 'Component', 'Units', 'Status'],
+    ...reportRecords().map(r => [r.id, r.hospital, r.group, r.component, r.units, r.cancelled ? 'Cancelled' : stages[r.stage]])
+  ];
+  const csv = rows.map(r => r.map(v => '"' + String(v).replace(/^[=+@-]/, "'$&").replace(/"/g, '""') + '"').join(',')).join('\n');
+  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'blood-request-report.csv';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+// Notifications & Settings
+function notifications() {
+  const a = db.alerts.filter(x => x.to === uid || x.to === me().role);
+  return `
+    <h2>Notifications</h2>
+    ${a.map(x => `<div class="card"><strong>${esc(x.msg)}</strong><p class="muted" style="margin-top:4px">${esc(x.date)}</p></div>`).join('') ||
+      '<div class="card"><p class="muted">No notifications yet.</p></div>'}`;
+}
+
+function settings() {
+  return `
+    <h2>Account Settings</h2>
+    <div class="card" style="max-width:540px">
+      <p><strong>${esc(me().name)}</strong> · ${esc(me().email)} (${roles[me().role]})</p>
+      <form onsubmit="changePassword(event)">
+        ${field('Current password', 'old', 'password', '', 'required')}
+        ${field('New password', 'next', 'password', '', 'required minlength="6"')}
+        <div class="actions"><button type="submit">Change password</button></div>
+      </form>
+    </div>
+    ${allowed('admin') ? `
+      <div class="card" style="max-width:540px">
+        <h3>Reset Demo Data</h3>
+        <p class="muted">Deletes all locally stored changes and restores sample data.</p>
+        <div class="actions">${btn('Reset sample records', 'resetDemo()', 'danger')}</div>
+      </div>` : ''}`;
+}
+
+function changePassword(e) {
+  const f = formdata(e);
+  if (f.old !== me().password) return toast('Current password is incorrect.');
+  me().password = f.next;
+  audit('Password changed: ' + me().email);
+  toast('Password updated.');
+  render();
+}
+
+function resetDemo() {
+  if (!allowed('admin') || !confirm('Delete all demo changes and restore defaults?')) return;
+  db = seed();
+  save();
+  logout();
+}
+
+render();
+</script>
+</body>
+</html>
