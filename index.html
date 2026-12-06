@@ -336,8 +336,13 @@
 <div id="toast" role="status"></div>
 <dialog id="modal"></dialog>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 'use strict';
+
+const SUPABASE_URL = 'https://rszemjtdtxyxqnxcjopq.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_A40B2HLmUi2tlRlBwE7YyA_p1nW8jcb';
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 const groups = ['O-', 'O+', 'A-', 'A+', 'B-', 'B+', 'AB-', 'AB+'];
 const components = ['Whole Blood', 'Platelets', 'Plasma'];
@@ -350,58 +355,9 @@ const roles = {
   admin: 'System Admin'
 };
 const stages = ['Submitted', 'Verified', 'Donor Pledged', 'Cross-Match', 'Completed'];
-const storageKey = 'bloodCourseV2';
 const hospitals = ['Dhaka Medical College', 'Square Hospital', 'Mirpur General Hospital'];
 
-const seed = () => ({
-  users: Object.keys(roles).map((role, i) => ({
-    id: i + 1,
-    role,
-    name: roles[role] + ' Demo',
-    email: role + '@demo.com',
-    password: 'demo123',
-    status: 'Active',
-    phone: '+880-1700-00000' + (i + 1),
-    hospital: hospitals[0]
-  })),
-  donors: [{
-    id: 2,
-    name: 'Volunteer Donor Demo',
-    group: 'O+',
-    location: 'Dhaka',
-    dob: '1998-01-12',
-    weight: 65,
-    healthy: true,
-    last: '',
-    available: true,
-    verified: true,
-    phone: '+880-1700-000002',
-    consent: true,
-    donations: 0
-  }],
-  requests: [],
-  stock: hospitals.flatMap((hospital, h) =>
-    groups.flatMap((group, g) =>
-      components.map((component, c) => ({
-        hospital,
-        group,
-        component,
-        units: (g * 3 + h + c) % 12,
-        threshold: 3
-      }))
-    )
-  ),
-  alerts: [],
-  audit: []
-});
-
-let db;
-try {
-  db = JSON.parse(localStorage.getItem(storageKey)) || seed();
-} catch {
-  db = seed();
-}
-
+let db = { users: [], donors: [], requests: [], stock: [], alerts: [], audit: [] };
 let uid = null;
 let view = 'home';
 let phase = 0;
@@ -427,14 +383,50 @@ const localToday = () => {
   return `${y}-${m}-${day}`;
 };
 
-const genId = () => Date.now() + Math.floor(Math.random() * 1000);
+async function syncState() {
+  const [
+    { data: users },
+    { data: donors },
+    { data: requests },
+    { data: stock },
+    { data: alerts },
+    { data: auditLogs }
+  ] = await Promise.all([
+    sb.from('profiles').select('*'),
+    sb.from('donors').select('*'),
+    sb.from('requests').select('*').order('created_at', { ascending: false }),
+    sb.from('stock').select('*').order('id', { ascending: true }),
+    sb.from('alerts').select('*').order('created_at', { ascending: false }),
+    sb.from('audit').select('*').order('created_at', { ascending: false })
+  ]);
 
-function save() {
-  try {
-    localStorage.setItem(storageKey, JSON.stringify(db));
-  } catch {
-    toast('Storage unavailable; changes are temporary.');
-  }
+  db.users = users || [];
+  db.donors = (donors || []).map(d => ({
+    ...d,
+    group: d.blood_group,
+    last: d.last_donation || ''
+  }));
+  db.requests = (requests || []).map(r => ({
+    ...r,
+    group: r.blood_group,
+    requiredDate: r.required_date,
+    cross: r.cross_match || {},
+    created: r.created_at?.slice(0, 10)
+  }));
+  db.stock = (stock || []).map(s => ({
+    ...s,
+    group: s.blood_group
+  }));
+  db.alerts = (alerts || []).map(a => ({
+    to: a.recipient,
+    msg: a.msg,
+    date: new Date(a.created_at).toLocaleString()
+  }));
+  db.audit = (auditLogs || []).map(a => ({
+    date: new Date(a.created_at).toLocaleString(),
+    actor: a.actor,
+    action: a.action
+  }));
 }
 
 let toastTimer;
@@ -446,14 +438,12 @@ function toast(s) {
   toastTimer = setTimeout(() => { el.style.display = 'none'; }, 3200);
 }
 
-function audit(s) {
-  db.audit.unshift({ date: new Date().toLocaleString(), actor: me()?.name || 'System', action: s });
-  save();
+async function audit(action) {
+  await sb.from('audit').insert({ actor: me()?.name || 'System', action });
 }
 
-function alertUser(to, msg) {
-  db.alerts.unshift({ to, msg, date: new Date().toLocaleString() });
-  save();
+async function alertUser(to, msg) {
+  await sb.from('alerts').insert({ recipient: String(to), msg });
 }
 
 function allowed(...r) {
@@ -600,9 +590,8 @@ function login() {
       <div class="grid" style="margin:14px 0">
         ${Object.entries(roles).map(([r, n]) => btn(n, `demoLogin('${r}')`, 'secondary')).join('')}
       </div>
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:14px">
+      <div style="margin-bottom:14px">
         <small>Demo format: <code>role@demo.com</code> • Password: <code>demo123</code></small>
-        ${btn('Reset demo data', 'recoverDemo()', 'secondary')}
       </div>
       <hr style="border:0;border-top:1px solid var(--border);margin:16px 0">
       <form onsubmit="signIn(event)">
@@ -613,58 +602,52 @@ function login() {
     </div>`;
 }
 
-function demoLogin(r) {
-  const email = r + '@demo.com';
-  let u = db.users.find(x => x.email.toLowerCase() === email);
-  if (!u) {
-    u = seed().users.find(x => x.role === r);
-    if (db.users.some(x => x.id === u.id)) u.id = genId();
-    db.users.push(u);
-    save();
+async function demoLogin(r) {
+  const { data, error } = await sb.auth.signInWithPassword({
+    email: r + '@demo.com',
+    password: 'demo123'
+  });
+  if (error) {
+    return toast('Demo account not found in Supabase Auth (' + r + '@demo.com).');
   }
-  if (u.status !== 'Active' || u.password !== 'demo123') {
-    fillLogin(r);
-    toast('Demo account modified or blocked. Use updated credentials or reset demo data.');
-    return;
+  uid = data.user.id;
+  await syncState();
+  if (me()?.status !== 'Active') {
+    await sb.auth.signOut();
+    uid = null;
+    return toast('Demo account is blocked.');
   }
-  uid = u.id;
   phase = 0;
   draft = {};
   go('dashboard');
 }
 
-function recoverDemo() {
-  if (!confirm('Reset all local demo records and restore original accounts?')) return;
-  db = seed();
-  uid = null;
-  save();
-  go('login');
-  toast('Demo accounts restored.');
-}
-
-function fillLogin(r) {
-  document.querySelector('[name=email]').value = r + '@demo.com';
-  document.querySelector('[name=password]').value = 'demo123';
-}
-
-function signIn(e) {
+async function signIn(e) {
   const f = formdata(e);
-  const u = db.users.find(x =>
-    x.email.toLowerCase() === f.email.trim().toLowerCase() &&
-    x.password === f.password &&
-    x.status === 'Active'
-  );
-  if (!u) return toast('Invalid credentials or account blocked.');
-  uid = u.id;
+  const { data, error } = await sb.auth.signInWithPassword({
+    email: f.email.trim(),
+    password: f.password
+  });
+  if (error) return toast('Invalid credentials.');
+
+  uid = data.user.id;
+  await syncState();
+  if (me()?.status !== 'Active') {
+    await sb.auth.signOut();
+    uid = null;
+    return toast('Account is blocked.');
+  }
   phase = 0;
   draft = {};
   go('dashboard');
 }
 
-function logout() {
+async function logout() {
+  await sb.auth.signOut();
   uid = null;
   draft = {};
   phase = 0;
+  await syncState();
   go('home');
 }
 
@@ -683,16 +666,30 @@ function register() {
     </div>`;
 }
 
-function signUp(e) {
+async function signUp(e) {
   const f = formdata(e);
-  if (db.users.some(u => u.email.toLowerCase() === f.email.trim().toLowerCase())) {
-    return toast('Email already registered.');
-  }
-  const u = { ...f, id: genId(), status: 'Active' };
-  db.users.push(u);
-  uid = u.id;
-  audit('Account registered: ' + u.email);
-  go(u.role === 'donor' ? 'profile' : 'dashboard');
+  const { data, error } = await sb.auth.signUp({
+    email: f.email.trim(),
+    password: f.password
+  });
+  if (error) return toast(error.message);
+
+  const profile = {
+    id: data.user.id,
+    role: f.role,
+    name: f.name,
+    email: f.email.trim().toLowerCase(),
+    phone: f.phone,
+    status: 'Active'
+  };
+
+  const { error: profileErr } = await sb.from('profiles').insert(profile);
+  if (profileErr) return toast(profileErr.message);
+
+  uid = data.user.id;
+  await audit('Account registered: ' + profile.email);
+  await syncState();
+  go(profile.role === 'donor' ? 'profile' : 'dashboard');
 }
 
 // Eligibility & Matching Logic (Timezone-Consistent)
@@ -808,7 +805,7 @@ function searchPage() {
           <h3>${esc(d.name)} · <span style="color:var(--primary)">${d.group}</span></h3>
           <p class="muted">${esc(d.location)} · ${d.available ? 'Available' : 'Not available'}</p>
           ${badge('Screened / verified', 'good')}
-          <div class="actions">${btn('View donor', `contact(${d.id})`)}</div>
+          <div class="actions">${btn('View donor', `contact('${d.id}')`)}</div>
         </div>`).join('') || '<div class="card"><p class="muted">No eligible matches found. Try broadening your area or blood group.</p></div>'}
     </div>`;
 }
@@ -875,7 +872,7 @@ function profile() {
     </div>`;
 }
 
-function profileNext(e) {
+async function profileNext(e) {
   const f = formdata(e);
   if (phase === 1) {
     for (const k of ['healthy', 'available', 'consent']) f[k] = !!f[k];
@@ -887,20 +884,29 @@ function profileNext(e) {
     return;
   }
   const old = db.donors.find(d => d.id === uid);
-  const d = {
-    ...old,
-    ...draft,
+  const payload = {
     id: uid,
-    phone: me().phone,
+    name: draft.name,
+    blood_group: draft.group,
+    location: draft.location,
+    dob: draft.dob,
+    weight: Number(draft.weight),
+    healthy: draft.healthy,
+    last_donation: draft.last || null,
+    available: draft.available,
     verified: false,
+    phone: me().phone,
+    consent: draft.consent,
     donations: old?.donations || 0
   };
-  db.donors = db.donors.filter(donor => donor.id !== uid);
-  db.donors.push(d);
+  const { error } = await sb.from('donors').upsert(payload);
+  if (error) return toast(error.message);
+
   draft = {};
   phase = 0;
-  audit('Donor profile submitted: ' + d.name);
-  alertUser('verifier', 'Donor profile awaiting review: ' + d.name);
+  await audit('Donor profile submitted: ' + payload.name);
+  await alertUser('verifier', 'Donor profile awaiting review: ' + payload.name);
+  await syncState();
   toast('Submitted for medical verification.');
   render();
 }
@@ -912,7 +918,7 @@ function printID() {
     <div class="card" style="max-width:420px;border:2px solid #dc2626">
       <h2>🩸 Digital Donor ID</h2>
       <h3>${esc(d.name)}</h3>
-      <p><strong>ID:</strong> BDF-${d.id}<br>
+      <p><strong>ID:</strong> BDF-${esc(String(d.id).slice(0, 8).toUpperCase())}<br>
          <strong>Blood group:</strong> ${d.group}<br>
          <strong>Location:</strong> ${esc(d.location)}<br>
          <strong>Status:</strong> Verified profile — demo only</p>
@@ -938,7 +944,7 @@ function verify() {
           esc(d.weight) + ' kg',
           d.healthy ? 'Yes' : 'No',
           badge(status(d), eligible(d) ? 'good' : 'warn'),
-          btn('Review', `review(${d.id})`)
+          btn('Review', `review('${d.id}')`)
         ])
       )}
     </div>`;
@@ -954,20 +960,24 @@ function review(i) {
     <p><strong>Health declaration:</strong> ${d.healthy ? 'Yes' : 'No'} &nbsp;|&nbsp; <strong>Last donation:</strong> ${d.last || 'None'}</p>
     <p><strong>Course screening criteria:</strong> ${screened(d) ? 'Met' : 'Not met'}. Record a simulated review only.</p>
     <div class="actions">
-      ${screened(d) ? btn('Approve profile', `verifyDonor(${i}, true)`) : ''}
-      ${btn('Reject / revoke', `verifyDonor(${i}, false)`, 'secondary')}
+      ${screened(d) ? btn('Approve profile', `verifyDonor('${i}', true)`) : ''}
+      ${btn('Reject / revoke', `verifyDonor('${i}', false)`, 'secondary')}
     </div>
   `);
 }
 
-function verifyDonor(i, ok) {
+async function verifyDonor(i, ok) {
   if (!allowed('verifier', 'admin')) return;
   const d = db.donors.find(x => x.id === i);
   if (!d || (ok && !screened(d))) return;
-  d.verified = ok;
-  audit('Donor verification (' + d.name + '): ' + ok);
-  alertUser(i, ok ? 'Your donor profile has been verified!' : 'Your donor profile needs review.');
+
+  const { error } = await sb.from('donors').update({ verified: ok }).eq('id', i);
+  if (error) return toast(error.message);
+
+  await audit('Donor verification (' + d.name + '): ' + ok);
+  await alertUser(i, ok ? 'Your donor profile has been verified!' : 'Your donor profile needs review.');
   $('modal').close();
+  await syncState();
   render();
 }
 
@@ -1006,28 +1016,38 @@ function previewRequest(e) {
   `);
 }
 
-function submitRequest() {
+async function submitRequest() {
   if (!allowed('requester') || !pendingRequest) return;
-  const r = {
-    ...pendingRequest,
-    id: genId(),
+  const payload = {
     owner: uid,
-    created: localToday(),
+    blood_group: pendingRequest.group,
+    component: pendingRequest.component,
+    units: Number(pendingRequest.units),
+    hospital: pendingRequest.hospital,
+    ward: pendingRequest.ward,
+    location: pendingRequest.location,
+    required_date: pendingRequest.requiredDate,
+    urgency: pendingRequest.urgency,
     stage: 0,
     cancelled: false,
     pledges: [],
     history: [{ stage: 0, date: new Date().toLocaleString() }],
-    cross: {}
+    cross_match: {}
   };
-  db.requests.unshift(r);
-  for (const d of matches({ ...r, available: 'yes' })) {
-    alertUser(d.id, 'New ' + r.urgency + ' blood request: ' + r.group + ' at ' + r.hospital);
+
+  const { data, error } = await sb.from('requests').insert(payload).select().single();
+  if (error) return toast(error.message);
+
+  for (const d of matches({ ...pendingRequest, available: 'yes' })) {
+    await alertUser(d.id, 'New ' + payload.urgency + ' blood request: ' + payload.blood_group + ' at ' + payload.hospital);
   }
-  alertUser('hospital', 'New blood request at ' + r.hospital);
-  alertUser('admin', 'New blood request submitted');
+  await alertUser('hospital', 'New blood request at ' + payload.hospital);
+  await alertUser('admin', 'New blood request submitted');
+  await audit('Blood request submitted #' + data.id);
+
   pendingRequest = null;
-  audit('Blood request submitted #' + r.id);
   $('modal').close();
+  await syncState();
   go('requests');
   toast('Blood request submitted.');
 }
@@ -1091,44 +1111,51 @@ function requestDetail(i) {
   `);
 }
 
-function setStage(r, s, label = null) {
-  r.stage = s;
-  r.history.push({ stage: s, label: label || stages[s], date: new Date().toLocaleString() });
-  alertUser(r.owner, 'Request ' + r.group + ': ' + (label || stages[s]));
-  for (const d of r.pledges) alertUser(d, 'Request ' + r.group + ': ' + (label || stages[s]));
-  audit('Request #' + r.id + ' → ' + (label || stages[s]));
+async function setStage(r, s, label = null) {
+  const newHistory = [...r.history, { stage: s, label: label || stages[s], date: new Date().toLocaleString() }];
+  await sb.from('requests').update({ stage: s, history: newHistory }).eq('id', r.id);
+  await alertUser(r.owner, 'Request ' + r.group + ': ' + (label || stages[s]));
+  for (const d of r.pledges) await alertUser(d, 'Request ' + r.group + ': ' + (label || stages[s]));
+  await audit('Request #' + r.id + ' → ' + (label || stages[s]));
 }
 
-function cancelRequest(i) {
+async function cancelRequest(i) {
   const r = db.requests.find(x => x.id === i);
   if (!r || r.cancelled || r.stage >= 4) return;
   if (!allowed('admin') && !(allowed('requester') && r.owner === uid)) return;
   if (!confirm('Cancel this blood request?')) return;
-  r.cancelled = true;
-  setStage(r, r.stage, 'Cancelled');
+
+  await sb.from('requests').update({ cancelled: true }).eq('id', r.id);
+  await setStage(r, r.stage, 'Cancelled');
   toast('Request cancelled.');
+  await syncState();
   render();
 }
 
-function advance(i, s) {
+async function advance(i, s) {
   const r = db.requests.find(x => x.id === i);
   if (!r || r.cancelled || !requestVisible(r) || !allowed('hospital', 'admin') || r.stage !== 0 || s !== 1) return;
-  setStage(r, 1);
+  await setStage(r, 1);
   for (const d of matches({ ...r, available: 'yes' })) {
-    alertUser(d.id, 'Verified request: ' + r.group + ' at ' + r.hospital);
+    await alertUser(d.id, 'Verified request: ' + r.group + ' at ' + r.hospital);
   }
+  await syncState();
   render();
 }
 
-function pledge(i) {
+async function pledge(i) {
   const r = db.requests.find(x => x.id === i);
   if (!r || r.cancelled || !allowed('donor') || ![1, 2, 3].includes(r.stage) || r.pledges.includes(uid) || !matches({ ...r, available: 'yes' }).some(d => d.id === uid)) return;
-  r.pledges.push(uid);
-  if (r.stage === 1) setStage(r, 2);
-  else audit('Additional donor pledged to request #' + r.id);
-  alertUser(r.owner, 'A donor has pledged for ' + r.group);
-  alertUser('hospital', 'Donor pledged for ' + r.group + ' (#' + r.id + ')');
+
+  const newPledges = [...r.pledges, uid];
+  await sb.from('requests').update({ pledges: newPledges }).eq('id', r.id);
+  if (r.stage === 1) await setStage(r, 2);
+  else await audit('Additional donor pledged to request #' + r.id);
+
+  await alertUser(r.owner, 'A donor has pledged for ' + r.group);
+  await alertUser('hospital', 'Donor pledged for ' + r.group + ' (#' + r.id + ')');
   toast('Thank you for pledging!');
+  await syncState();
   render();
 }
 
@@ -1145,19 +1172,22 @@ function crossForm(i) {
   `);
 }
 
-function crossSave(e, i) {
+async function crossSave(e, i) {
   const f = formdata(e);
   const r = db.requests.find(x => x.id === i);
   if (!r || r.cancelled || !allowed('hospital') || !requestVisible(r) || ![2, 3].includes(r.stage)) return;
-  r.cross = { ...r.cross, ...f };
-  if (Object.values(r.cross).includes('Passed')) {
-    if (r.stage === 2) setStage(r, 3);
-    else audit('Updated cross-match results for request #' + r.id);
+
+  const updatedCross = { ...r.cross, ...f };
+  await sb.from('requests').update({ cross_match: updatedCross }).eq('id', r.id);
+  if (Object.values(updatedCross).includes('Passed')) {
+    if (r.stage === 2) await setStage(r, 3);
+    else await audit('Updated cross-match results for request #' + r.id);
   } else {
-    audit('Cross-match results recorded; awaiting passed result');
+    await audit('Cross-match results recorded; awaiting passed result');
     toast('Saved; awaiting passed cross-match result.');
   }
   $('modal').close();
+  await syncState();
   render();
 }
 
@@ -1178,11 +1208,11 @@ function completeForm(i) {
   `);
 }
 
-function complete(e, i) {
+async function complete(e, i) {
   e.preventDefault();
   const r = db.requests.find(x => x.id === i);
   if (!r || r.cancelled || !allowed('hospital') || !requestVisible(r) || r.stage !== 3) return;
-  const ids = [...new Set(new FormData(e.target).getAll('donor').map(Number))];
+  const ids = [...new Set(new FormData(e.target).getAll('donor'))];
   if (
     ids.length !== Number(r.units) ||
     ids.some(d => !r.pledges.includes(d) || r.cross[d] !== 'Passed' || !db.donors.some(x => x.id === d && eligible(x)))
@@ -1190,13 +1220,16 @@ function complete(e, i) {
     return toast('Select exactly ' + r.units + ' eligible, cross-matched donor(s).');
   }
   for (const d of db.donors.filter(x => ids.includes(x.id))) {
-    d.last = localToday();
-    d.donations = (d.donations || 0) + 1;
-    d.available = false;
+    await sb.from('donors').update({
+      last_donation: localToday(),
+      donations: (d.donations || 0) + 1,
+      available: false
+    }).eq('id', d.id);
   }
-  r.fulfilled = ids.length;
-  setStage(r, 4);
+  await sb.from('requests').update({ fulfilled: ids.length }).eq('id', r.id);
+  await setStage(r, 4);
   $('modal').close();
+  await syncState();
   render();
   toast('Request completed; 90-day donor cooldown activated.');
 }
@@ -1269,7 +1302,7 @@ function stockForm(i) {
   `);
 }
 
-function stockSave(e, i) {
+async function stockSave(e, i) {
   const f = formdata(e);
   const s = db.stock[i];
   if (!s || !allowed('admin', 'bank', 'hospital') || (!allowed('admin') && me().hospital !== s.hospital)) return;
@@ -1278,15 +1311,18 @@ function stockSave(e, i) {
   if (!Number.isInteger(n) || n < 0 || !Number.isInteger(t) || t < 0 || v < 0) {
     return toast('Invalid stock adjustment (cannot drop below 0).');
   }
-  s.units = v;
-  s.threshold = t;
-  audit('Inventory adjusted: ' + s.hospital + ' ' + s.group + ' (' + s.units + ' units)');
+
+  const { error } = await sb.from('stock').update({ units: v, threshold: t }).eq('id', s.id);
+  if (error) return toast(error.message);
+
+  await audit('Inventory adjusted: ' + s.hospital + ' ' + s.group + ' (' + v + ' units)');
   if (v < t) {
-    alertUser('hospital', 'Shortage: ' + s.hospital + ' ' + s.group + ' ' + s.component);
-    alertUser('admin', 'Shortage: ' + s.hospital + ' ' + s.group);
-    alertUser('bank', 'Stock below threshold: ' + s.group);
+    await alertUser('hospital', 'Shortage: ' + s.hospital + ' ' + s.group + ' ' + s.component);
+    await alertUser('admin', 'Shortage: ' + s.hospital + ' ' + s.group);
+    await alertUser('bank', 'Stock below threshold: ' + s.group);
   }
   $('modal').close();
+  await syncState();
   render();
 }
 
@@ -1312,7 +1348,7 @@ function userRows(q) {
         badge(u.status, u.status === 'Active' ? 'good' : 'bad'),
         u.id === uid
           ? '<span class="muted">Current account</span>'
-          : btn(u.status === 'Active' ? 'Block' : 'Approve / unblock', `toggleUser(${u.id})`, u.status === 'Active' ? 'danger' : 'secondary')
+          : btn(u.status === 'Active' ? 'Block' : 'Approve / unblock', `toggleUser('${u.id}')`, u.status === 'Active' ? 'danger' : 'secondary')
       ])
   );
 }
@@ -1321,12 +1357,17 @@ function filterUsers() {
   $('userTable').innerHTML = userRows($('userFilter').value);
 }
 
-function toggleUser(i) {
+async function toggleUser(i) {
   if (!allowed('admin') || i === uid) return;
   const u = db.users.find(x => x.id === i);
   if (!u) return;
-  u.status = u.status === 'Active' ? 'Blocked' : 'Active';
-  audit('Account ' + u.status + ': ' + u.email);
+  const nextStatus = u.status === 'Active' ? 'Blocked' : 'Active';
+
+  const { error } = await sb.from('profiles').update({ status: nextStatus }).eq('id', i);
+  if (error) return toast(error.message);
+
+  await audit('Account ' + nextStatus + ': ' + u.email);
+  await syncState();
   render();
 }
 
@@ -1409,36 +1450,28 @@ function settings() {
     <div class="card" style="max-width:540px">
       <p><strong>${esc(me().name)}</strong> · ${esc(me().email)} (${roles[me().role]})</p>
       <form onsubmit="changePassword(event)">
-        ${field('Current password', 'old', 'password', '', 'required')}
         ${field('New password', 'next', 'password', '', 'required minlength="6"')}
         <div class="actions"><button type="submit">Change password</button></div>
       </form>
-    </div>
-    ${allowed('admin') ? `
-      <div class="card" style="max-width:540px">
-        <h3>Reset Demo Data</h3>
-        <p class="muted">Deletes all locally stored changes and restores sample data.</p>
-        <div class="actions">${btn('Reset sample records', 'resetDemo()', 'danger')}</div>
-      </div>` : ''}`;
+    </div>`;
 }
 
-function changePassword(e) {
+async function changePassword(e) {
   const f = formdata(e);
-  if (f.old !== me().password) return toast('Current password is incorrect.');
-  me().password = f.next;
-  audit('Password changed: ' + me().email);
+  const { error } = await sb.auth.updateUser({ password: f.next });
+  if (error) return toast(error.message);
+
+  await audit('Password changed: ' + me().email);
   toast('Password updated.');
   render();
 }
 
-function resetDemo() {
-  if (!allowed('admin') || !confirm('Delete all demo changes and restore defaults?')) return;
-  db = seed();
-  save();
-  logout();
-}
-
-render();
+(async function init() {
+  const { data: { session } } = await sb.auth.getSession();
+  uid = session?.user?.id || null;
+  await syncState();
+  render();
+})();
 </script>
 </body>
 </html>
